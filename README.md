@@ -253,3 +253,170 @@ GitHub: [@sep-tek](https://github.com/sep-tek)
 ---
 
 *TaskFlow API – Week 01 Backend Development Assignment.*
+
+## Week 02 CLI Task Manager
+
+Week 02 adds a command-line task manager (CLI) to the project. The CLI is a separate feature: it does not create HTTP endpoints and does not use Express or a database. Task data is stored in a local JSON file.
+
+### Available Commands
+
+| Command | Description |
+|---|---|
+| `npm run cli -- add "Write report"` | Add a new task |
+| `npm run cli -- list` | List saved tasks |
+| `npm run cli -- done <id>` | Mark a task as done |
+| `npm run cli -- delete <id>` | Delete a task by id |
+
+Run the commands from the project root using npm:
+
+```bash
+npm run cli -- add "Write report"
+npm run cli -- list
+npm run cli -- done <id>
+npm run cli -- delete <id>
+```
+
+`list` also accepts an optional status filter:
+
+```bash
+npm run cli -- list --status done
+```
+
+### How to Run Each Command
+
+#### Add
+
+```bash
+npm run cli -- add "Write report"
+```
+
+Expected behavior: a new task is created and printed, including its id, title, status, priority, and creation date.
+
+#### List
+
+```bash
+npm run cli -- list
+```
+
+Expected behavior: all saved tasks are shown, including id, title, status, priority, and creation date. Passing `--status <status>` shows only tasks with that status. When `list --status <status>` is used, `Total tasks:` represents the number of displayed (filtered) tasks, while the status breakdown always shows counts across all saved tasks.
+
+#### Done
+
+```bash
+npm run cli -- done <id>
+```
+
+Expected behavior: the task with the given id has its status changed to `done`.
+
+#### Delete
+
+```bash
+npm run cli -- delete <id>
+```
+
+Expected behavior: the task with the given id is removed.
+
+Invalid commands print usage instructions. An empty task title, a missing task id, or an unknown task id exits with code 1 and prints an `Error: ...` message (no stack trace).
+
+### Task Structure
+
+Every task is a JSON object with exactly these fields:
+
+```json
+{
+  "id": "b9d4c1a2-6f3e-4a5b-9c8d-1e2f3a4b5c6d",
+  "title": "Write report",
+  "status": "todo",
+  "priority": "medium",
+  "createdAt": "2026-12-28T10:00:00.000Z"
+}
+```
+
+- `id`: generated with `crypto.randomUUID()` (unique).
+- `title`: the task title (required, cannot be empty or whitespace-only).
+- `status`: one of `todo`, `in-progress`, `done` (default: `todo`).
+- `priority`: one of `low`, `medium`, `high` (default: `medium`).
+- `createdAt`: a valid ISO date string.
+
+### Where Task Data Is Stored
+
+Task data is stored in:
+
+```text
+data/tasks.json
+```
+
+The file is created automatically when the first task is added. When the file does not exist yet, the CLI initializes an empty task list.
+
+### Why Asynchronous File Operations Are Used
+
+Node.js file operations are asynchronous (promises). The CLI uses `async/await` with the built-in `node:fs/promises` module. This keeps the CLI responsive, avoids blocking the event loop, and matches how Node.js servers and scripts typically handle I/O. No external dependencies are required.
+
+### How Atomic Writes Work
+
+`src/utils/jsonFile.js` provides `readJson(path, fallback)` and `writeJson(path, data)`:
+
+- `readJson` returns the supplied fallback when the file is missing. If the file exists but contains invalid JSON, it throws a clear human-readable error (corrupt data is never silently replaced with an empty array).
+- `writeJson` writes the JSON to a temporary file in the same directory, then renames (moves) the temporary file over the destination file. Because the rename happens in a single atomic operation on the same filesystem, readers never see a partially written file. Missing parent directories are created automatically.
+
+### Example Commands and Expected Behavior
+
+```bash
+npm run cli -- add "Write report"
+```
+
+Expected:
+
+```text
+Task added: b9d4c1a2-6f3e-4a5b-9c8d-1e2f3a4b5c6d
+  Title: Write report
+  Status: todo
+  Priority: medium
+  Created: 2026-12-28T10:00:00.000Z
+```
+
+```bash
+npm run cli -- add "   "
+```
+
+Expected: exits with code 1 and prints an error because the title is empty or whitespace-only.
+
+```bash
+npm run cli -- list
+```
+
+Expected output (after adding one task):
+
+```text
+Task list
+Total tasks: 1
+todo: 1, in-progress: 0, done: 0
+- [b9d4c1a2-6f3e-4a5b-9c8d-1e2f3a4b5c6d] Write report
+    status: todo
+    priority: medium
+    created: 2026-12-28T10:00:00.000Z
+```
+
+```bash
+npm run cli -- done <id>
+```
+
+Expected: `Task marked as done: <id> - <title>`.
+
+```bash
+npm run cli -- delete <id>
+```
+
+Expected: `Task deleted: <id> - <title>`.
+
+```bash
+npm run cli -- list --status done
+```
+
+Expected: only tasks whose status is `done` are shown.
+
+```bash
+npm run cli -- done 00000000-0000-0000-0000-000000000000
+```
+
+Expected: exits with code 1 and prints `Error: Task with id "00000000-0000-0000-0000-000000000000" was not found`.
